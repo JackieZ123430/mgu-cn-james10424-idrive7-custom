@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Nov 28 2026
+
+- **Custom Cluster 0.1.80: more of BMW's map in Sport's top corners.** Sport's map window keeps a black triangle in each corner (`holeCut`, from the M340i's own Sport view, which draws bracket ends there). On a 330e owner's photo the top-right one hid BMW's map up to x 1445, next to the gear, which looked like a bigger BMW gear box. The top triangles are halved, 190 x 175 to 95 x 88, both sides, on every model; the bottom ones stay. Backdrop re-baked (only the two top corners changed). Checked on the bench with its stand-in map: the map reaches into the top corners, small triangles left. Unverified on a car (on the M340i, BMW's bracket ends may now peek into the corners).
+
 ## Nov 27 2026
 
 - **Custom Cluster 0.1.79: the pop-up window trimmed at both sides.** On the car with 0.1.78 the whole pop-up showed, with a sliver of BMW's own drawing at each side: a dash of its base line on the left and a thin upright on the right (photo, Nov 27 2026). Measured on that photo the pop-up spans about x 705..1228; `checkControlWindow` is now [697, 595, 525, 125] (697..1222, was 685..1230). Unverified on the car.
