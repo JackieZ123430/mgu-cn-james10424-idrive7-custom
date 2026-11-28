@@ -132,6 +132,7 @@ const THEMES = {
     well: [0, 0, 0, 255],
     faint: [96, 110, 135, 255],
     sblue: [120, 170, 245, 255],
+    ev: [92, 190, 245, 255], // a plug-in hybrid's electric range, BMW's eDrive blue (330e photo, Nov 28 2026)
     spink: [236, 140, 140, 255],
     sred: [235, 60, 70, 255],
     sgreen: [47, 210, 122, 255],

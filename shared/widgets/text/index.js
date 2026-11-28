@@ -65,7 +65,32 @@ function isStatic(widget) {
   return tokens.every((token) => STATIC_TOKEN.test(token.slice(2, -2)));
 }
 
-const DOCS = `image layer; template tokens below, a font from hud/fonts, colour role. "color2": a second role, the colour at the bottom of the box (a top-to-bottom gradient, the chrome look). "hotWhen": "now" turns it the shift red at the shift point; "coldWhen": "cold" turns it blue while the cold guard lowers the shift point. "litGear": the Grand National gear row slot (P 0 R 1 N 2 D 3 S 4) turns it "litColor" (fg) while lit. "slide": { signal ("accGap" = the car ahead in m), max, yTop, yBottom }: the text's middle rides from yBottom (0) to yTop (max), kept inside its box, blank without a value; "hotWhen": "closing" turns it red while the car ahead closes fast. "colorBy": "verdict" colours it by the last shift's grade. "near": ["speed" | "rpm", i] turns it "nearColor" (fg) while scale label i is the one nearest the value (BMW lights up the label by the needle); with "nearFade": n it fades instead, from its own colour n label steps away to "nearColor" at the label (iDrive 8). "font": "@sys" draws in the car's own font (any script, sysfont.js), "size" px. "needs": "<token>" draws nothing while that token is "--". Updates send only the one rectangle around the pixels that changed since the last paint.`;
+const DOCS = `image layer; template tokens below, a font from hud/fonts, colour role. "color2": a second role, the colour at the bottom of the box (a top-to-bottom gradient, the chrome look). "hotWhen": "now" turns it the shift red at the shift point; "coldWhen": "cold" turns it blue while the cold guard lowers the shift point. "litGear": the Grand National gear row slot (P 0 R 1 N 2 D 3 S 4) turns it "litColor" (fg) while lit. "slide": { signal ("accGap" = the car ahead in m), max, yTop, yBottom }: the text's middle rides from yBottom (0) to yTop (max), kept inside its box, blank without a value; "hotWhen": "closing" turns it red while the car ahead closes fast. "colorBy": "verdict" colours it by the last shift's grade. "near": ["speed" | "rpm", i] turns it "nearColor" (fg) while scale label i is the one nearest the value (BMW lights up the label by the needle); with "nearFade": n it fades instead, from its own colour n label steps away to "nearColor" at the label (iDrive 8). "font": "@sys" draws in the car's own font (any script, sysfont.js), "size" px. "needs": "<token>" draws nothing while that token is "--". "tail": { after, color }: the text after the last "after" in another colour role (Sport's hybrid range: the electric part blue, as BMW's). Updates send only the one rectangle around the pixels that changed since the last paint.`;
+
+/**
+ * Recolours the pixels from where text[from] starts (as textRaster lays it out) to the box's right edge.
+ * @param {Buffer} buf the box's RGBA
+ * @param {*} widget
+ * @param {string} text
+ * @param {number} from
+ * @param {number[]} rgba
+ * @returns {void}
+ */
+function recolorTail(buf, widget, text, from, rgba) {
+  const spacing = widget.spacing || 0,
+    full = textRaster.measure(text, widget.font, spacing),
+    head = from > 0 ? textRaster.measure(text.slice(0, from), widget.font, spacing) + spacing : 0,
+    pen = widget.align === "right" ? widget.w - full : widget.align === "center" ? Math.round((widget.w - full) / 2) : 0,
+    split = Math.max(0, Math.round(pen + head));
+  for (let y = 0; y < widget.h; y++)
+    for (let x = split; x < widget.w; x++) {
+      const o = (y * widget.w + x) * 4;
+      if (!buf[o + 3]) continue;
+      buf[o] = rgba[0];
+      buf[o + 1] = rgba[1];
+      buf[o + 2] = rgba[2];
+    }
+}
 
 module.exports = {
   type: "text",
@@ -153,6 +178,9 @@ module.exports = {
         offY = Math.max(0, Math.min(widget.h - cellH, Math.round(y - widget.y - cellH / 2)));
       }
     }
+    // "tail": the text after the last "after" (" + ": the electric range) in its own colour role
+    const tailAt = widget.tail && text ? String(text).lastIndexOf(widget.tail.after) : -1,
+      tailFrom = tailAt >= 0 ? tailAt + widget.tail.after.length : -1;
     const key = text + "|" + role + "|" + offY;
     if (!force && key === state.last) return;
     state.last = key;
@@ -184,6 +212,7 @@ module.exports = {
             : null,
         glow: widget.glow ? hud.theme.glow : 0,
       });
+    if (tailFrom >= 0 && widget.font !== "@sys") recolorTail(buf, widget, String(text), tailFrom, color(hud.theme, widget.tail.color));
     hud._blitDiff(state, buf);
   },
 };

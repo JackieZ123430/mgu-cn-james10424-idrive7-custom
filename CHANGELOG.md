@@ -4,6 +4,7 @@ Newest first. Dates are when the build was pushed.
 
 ## Nov 28 2026
 
+- **Custom Cluster 0.1.81: a plug-in hybrid's electric range in blue.** Sport's "fuel + electric" range now draws the electric part in BMW's eDrive blue (a new `ev` colour role, 92 190 245, matched to the 330e's own "11mi"), the fuel part and the "+" white as before. The text widget's new `tail` option ({ after, color }) colours what follows the last `after`. The new role is in Sport's palette, so the backdrop was re-baked (same pixels, new key). Checked on the bench with the hybrid switch at 80% 35 km: "194 + 35 mi", the 35 blue. Unverified on a car.
 - **Custom Cluster 0.1.80: more of BMW's map in Sport's top corners.** Sport's map window keeps a black triangle in each corner (`holeCut`, from the M340i's own Sport view, which draws bracket ends there). On a 330e owner's photo the top-right one hid BMW's map up to x 1445, next to the gear, which looked like a bigger BMW gear box. The top triangles are halved, 190 x 175 to 95 x 88, both sides, on every model; the bottom ones stay. Backdrop re-baked (only the two top corners changed). Checked on the bench with its stand-in map: the map reaches into the top corners, small triangles left. Unverified on a car (on the M340i, BMW's bracket ends may now peek into the corners).
 
 ## Nov 27 2026

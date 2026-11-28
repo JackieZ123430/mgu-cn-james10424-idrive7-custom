@@ -704,7 +704,11 @@
       "color": "fg",
       "align": "right",
       "needs": "rangeHybrid",
-      "own": true
+      "own": true,
+      "tail": {
+        "after": " + ",
+        "color": "ev"
+      }
     },
     {
       "type": "text",
