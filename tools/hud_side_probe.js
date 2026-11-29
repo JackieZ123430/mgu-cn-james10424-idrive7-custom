@@ -9,7 +9,7 @@
  * Draws on target "map" (its size from the conf): a white frame round the whole scene, a coloured square in each
  * corner (top-left red, top-right green, bottom-left blue, bottom-right yellow) and a white bar across the middle,
  * so a photo shows where the slot sits on the windshield, whether it is cropped or scaled, and which way is up. It logs
- * the target's state as cluster-render reports it.
+ * the target's state as cluster-render reports it. Results on the G20 (Nov 29 2026): docs/HUD_SLOTS.md.
  */
 const {
   ClusterRender,
