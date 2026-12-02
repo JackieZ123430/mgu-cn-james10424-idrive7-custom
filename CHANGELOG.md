@@ -2,6 +2,14 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 2 2026
+
+- **Custom HUD 0.1.69, Custom Cluster 0.1.82: the car ahead's relative speed no longer jumps when the car ahead changes, and the gap is no longer doubled.** On the G20 the car sends the gap twice: DataFrontVehicle's in half the steps of GapVehicleDrivingAhead's (370 against 185 for one car in the Nov 23 logs). Both were read as 0.1 m, so the gap we showed was double the real one whenever DataFrontVehicle had a car. The logs agree: at that scale our closing speed reached 18 km/h while our own car was doing 13. The rate was also worked out from whichever source happened to be fresh. When a car appeared, the gap halved or doubled from one reading to the next, which read as a relative speed of hundreds of km/h that took seconds to settle. A car changing lanes and revealing another one did the same, as did a car cutting in.
+  - DataFrontVehicle's gap now has its own scale, `config.acc.gapFront` (factor 0.05), in both apps.
+  - The relative speed follows one source at a time: DataFrontVehicle while it has a car, else GapVehicleDrivingAhead (whose one-byte gap may stop at 25 m).
+  - The relative speed starts again (one reading of "--") on a change of source, on another car ahead (DataFrontVehicle's object id changes, or GapVehicleDrivingAhead says a new element), and on a rate past 100 km/h or one changing faster than 50 km/h a second.
+  - Checked by replaying the Nov 23 car logs: the largest relative speed went from 31 to 9 km/h, and it never again closes faster than our own speed. Synthetic no car, merge, reveal and cut-in sequences: the old code showed 72, 93 and -102 there; the new one shows "--" for a reading, then 0, 0 and -5. The bench runs clean. Unverified on the car.
+
 ## Nov 28 2026
 
 - **Custom Cluster 0.1.81: a plug-in hybrid's electric range in blue.** Sport's "fuel + electric" range now draws the electric part in BMW's eDrive blue (a new `ev` colour role, 92 190 245, matched to the 330e's own "11mi"), the fuel part and the "+" white as before. The text widget's new `tail` option ({ after, color }) colours what follows the last `after`. The new role is in Sport's palette, so the backdrop was re-baked (same pixels, new key). Checked on the bench with the hybrid switch at 80% 35 km: "194 + 35 mi", the 35 blue. Unverified on a car.

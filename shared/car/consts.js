@@ -21,12 +21,12 @@
  */
 /**
  * hud's own signal values, raw (DataFrontVehicle).
- * @typedef {{ gapX: ?number, gapY: ?number, speedX: ?number,
+ * @typedef {{ id: ?number, gapX: ?number, gapY: ?number, speedX: ?number,
  *   speedY: ?number, q: *, at: number }} Ahead
  */
 /**
  * GapVehicleDrivingAhead, raw.
- * @typedef {{ gap: ?number, raw: ?number, q: unknown, measured: boolean, at: number }} Ahead2
+ * @typedef {{ gap: ?number, raw: ?number, q: unknown, newCar: boolean, measured: boolean, at: number }} Ahead2
  */
 /**
  * The route while guiding (Guidance), raw distances.

@@ -22,6 +22,8 @@ const AHEAD_LOG_MS = 1000; // the car ahead's raw messages: logged at most this 
 const ACC_SET_NONE = 65535; // cruiseCtrlSpeedHUD: no set speed
 const REL_MIN_DT_MS = 200; // the gap's rate: worked out over at least this long
 const KMH_PER_MS = 3.6;
+const REL_JUMP_KMH = 100; // the gap's rate past this is another car ahead (one cutting in or revealed), not a speed
+const REL_STEP_KMH_S = 50; // the gap's rate changing faster than this a second is another car ahead too (two cars braking hard change it ~70)
 const CLOSING_KMH = 10; // config.acc.closingKmh when unset
 const GAP2_UNAVAILABLE = 255; // GapVehicleDrivingAhead's gap: the catalog's default, no data (a car without the sensor)
 const SENSOR_FRESH_MS = 5000; // the distance sensor counts as there this long after its last message
@@ -122,20 +124,36 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
   },
 
   /**
-   * The gap in m: DataFrontVehicle's while it is fresh and available, else GapVehicleDrivingAhead's while a car is measured.
+   * The gap in m: DataFrontVehicle's while it is fresh and available (config.acc.gapFront: its steps are half
+   * GapVehicleDrivingAhead's, 370 to 185 for one car on the G20), else GapVehicleDrivingAhead's while a car is measured.
    * @returns {?number}
    */
   _gapM() {
-    const now = Date.now(),
-      ahead = this.ahead,
-      ahead2 = this.ahead2;
-    if (
-      ahead &&
-      now - ahead.at < FRESH_MS &&
+    const front = this._gapFrontM();
+    return isNum(front) ? front : this._gap2M();
+  },
+
+  /**
+   * DataFrontVehicle's gap in m while it is fresh and has a car, else null.
+   * @returns {?number}
+   */
+  _gapFrontM() {
+    const ahead = this.ahead;
+    return ahead &&
+      Date.now() - ahead.at < FRESH_MS &&
       enumNum(ahead.q, AHEAD_Q) !== AHEAD_Q.EVENT_DATA_NOT_AVAILABLE &&
       isNum(ahead.gapX)
-    )
-      return this._accScale("gap", ahead.gapX);
+      ? this._accScale("gapFront", ahead.gapX)
+      : null;
+  },
+
+  /**
+   * GapVehicleDrivingAhead's gap in m while it is fresh and a car is measured, else null.
+   * @returns {?number}
+   */
+  _gap2M() {
+    const now = Date.now(),
+      ahead2 = this.ahead2;
     if (
       ahead2 &&
       now - ahead2.at < FRESH_MS &&
@@ -167,29 +185,45 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
   },
 
   /**
-   * The relative speed from the gap's rate of change (km/h, minus = closing), smoothed over REL_TAU_MS; reset without a gap.
+   * The relative speed from the gap's rate of change (km/h, minus = closing), smoothed over REL_TAU_MS, from one source
+   * at a time: src "front" (DataFrontVehicle, while it has a car) or "gap" (GapVehicleDrivingAhead, otherwise; its gap is
+   * one byte, so it may not reach as far). Starts again (no value until the source's next gap) on a change of source, on
+   * another car ahead (DataFrontVehicle's object id changed: aheadNew; a new element measured), and on a rate past
+   * REL_JUMP_KMH or changing faster than REL_STEP_KMH_S, which only a change of car makes; gone without a gap.
+   * @param {"front" | "gap"} src the message that came
    * @returns {void}
    */
-  _gapRate() {
+  _gapRate(src) {
     const now = Date.now(),
-      gapM = this._gapM(),
-      prev = this.relFromGap;
+      gapM = src === "front" ? this._gapFrontM() : this._gap2M(),
+      prev = this.relFromGap,
+      fresh = { v: null, gapM: gapM, at: now, src: src };
     if (!isNum(gapM)) {
-      this.relFromGap = null;
+      if (!prev || prev.src === src) this.relFromGap = null;
       return;
     }
-    if (!prev) {
-      this.relFromGap = { v: null, gapM: gapM, at: now };
+    const newCar = src === "front" ? this.aheadNew : !!(this.ahead2 && this.ahead2.newCar);
+    if (src === "front") this.aheadNew = false;
+    if (!prev || prev.src !== src || newCar) {
+      this.relFromGap = fresh;
       return;
     }
     const dt = now - prev.at;
     if (dt < REL_MIN_DT_MS) return;
     const inst = ((gapM - prev.gapM) / (dt / 1000)) * KMH_PER_MS;
+    if (
+      Math.abs(inst) > REL_JUMP_KMH ||
+      (isNum(prev.v) && Math.abs(inst - prev.v) > REL_STEP_KMH_S * Math.max(1, dt / 1000))
+    ) {
+      this.relFromGap = fresh;
+      return;
+    }
     const k = 1 - Math.exp(-dt / REL_TAU_MS);
     this.relFromGap = {
       v: isNum(prev.v) ? prev.v + (inst - prev.v) * k : inst,
       gapM: gapM,
       at: now,
+      src: src,
     };
   },
 

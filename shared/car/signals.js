@@ -121,7 +121,8 @@ const TZ_MIN_H = -12,
  * @property {string | undefined} assistRaw the last summary of it, for the log
  * @property {?Ahead} ahead the car ahead, raw (DataFrontVehicle)
  * @property {?Ahead2} ahead2 GapVehicleDrivingAhead
- * @property {?{ v: ?number, gapM: number, at: number }} relFromGap km/h, the gap's smoothed rate of change
+ * @property {?{ v: ?number, gapM: number, at: number, src: string }} relFromGap km/h, the gap's smoothed rate of change
+ * @property {boolean} aheadNew DataFrontVehicle's object id changed since the gap's rate last ran
  * @property {?{ raw: number, at: number }} pedal the accelerator pedal as sent, while valid
  * @property {string} [pedalLine] its last logged message
  * @property {?boolean} brakeOn the brake lights, null until the car says
@@ -212,7 +213,8 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
     this.assistRaw = undefined; // the last summary of it, for the log
     this.ahead = null; // the car ahead, raw: { gapX, gapY, speedX, speedY, q, at } (DataFrontVehicle)
     this.ahead2 = null; // { gap, q, measured, at } (GapVehicleDrivingAhead)
-    this.relFromGap = null; // km/h, the gap's smoothed rate of change ({ v, gapM, at })
+    this.relFromGap = null; // km/h, the gap's smoothed rate of change ({ v, gapM, at, src })
+    this.aheadNew = false; // DataFrontVehicle's object id changed: the gap's rate starts again
     this.pedal = null; // { raw, at }: the accelerator pedal as sent, while valid
     this.brakeOn = null; // the brake lights (true / false), null until the car says
     this.turn = null; // the indicators: 'L', 'R', 'LR' (hazards) or '' (body.Light StatusFunctionsIndicators)
@@ -478,7 +480,10 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
           const num = (value) => (isNum(value) && value < AHEAD_NONE_MIN ? value : null);
           const id = msg.frontVehicleObjectID,
             none = !isNum(id) || id >= AHEAD_ID_NONE_MIN;
+          // another car ahead (an object id other than the last one's): the gap's rate starts again
+          if (!none && this.ahead && isNum(this.ahead.id) && this.ahead.id !== id) this.aheadNew = true;
           this.ahead = {
+            id: none ? null : id,
             gapX: none ? null : num(msg.frontVehicleGapX),
             gapY: none ? null : num(msg.frontVehicleGapY),
             speedX: none ? null : num(msg.frontVehicleSpeedX),
@@ -486,6 +491,7 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
             q: msg.qualifierEventDataFunctionFrontVehicle,
             at: Date.now(),
           };
+          this._gapRate("front");
           this._logAhead("front", msg);
         },
         GapVehicleDrivingAhead: (msg) => {
@@ -499,12 +505,13 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
             gap: isNum(gap) && gap < GAP2_NONE_MIN ? gap : null,
             raw: isNum(gap) ? gap : null,
             q: msg.qualifierFunctionVehicleDrivingAhead,
+            newCar: measurement === AHEAD2_MEASURED.NEUES_ELEMENT__GEMESSEN,
             measured:
               measurement >= AHEAD2_MEASURED.NEUES_ELEMENT__GEMESSEN &&
               measurement <= AHEAD2_MEASURED.ELEMENT_PRAEDIZIERT,
             at: Date.now(),
           };
-          this._gapRate();
+          if (!isNum(this._gapFrontM())) this._gapRate("gap"); // DataFrontVehicle's, while it has a car
           this._logAhead("gap", msg);
         },
       },
