@@ -87,7 +87,7 @@
       "stripHotWhen": "kickdown",
       "holeFade": [
         1255,
-        322,
+        351,
         70,
         40,
         44,
@@ -490,7 +490,7 @@
       "type": "text",
       "z": 5,
       "x": 1185,
-      "y": 310,
+      "y": 339,
       "w": 210,
       "h": 65,
       "text": "{{gearnum}}",

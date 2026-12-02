@@ -4,6 +4,7 @@ Newest first. Dates are when the build was pushed.
 
 ## Dec 2 2026
 
+- **Custom Cluster 0.1.83: Sport's gear on the same line as BMW's speed.** The gear number moved down 29 px (y 310 to 339), and its dark patch behind it (`holeFade`) with it, so its digit's bottom meets BMW's speed digits' (both end at y 399 on the bench's stand-in, which matches a car photo from Nov 9 2026). Backdrop re-baked (the patch moved). Checked on the bench. Unverified on the car.
 - **Custom HUD 0.1.69, Custom Cluster 0.1.82: the car ahead's relative speed no longer jumps when the car ahead changes, and the gap is no longer doubled.** On the G20 the car sends the gap twice: DataFrontVehicle's in half the steps of GapVehicleDrivingAhead's (370 against 185 for one car in the Nov 23 logs). Both were read as 0.1 m, so the gap we showed was double the real one whenever DataFrontVehicle had a car. The logs agree: at that scale our closing speed reached 18 km/h while our own car was doing 13. The rate was also worked out from whichever source happened to be fresh. When a car appeared, the gap halved or doubled from one reading to the next, which read as a relative speed of hundreds of km/h that took seconds to settle. A car changing lanes and revealing another one did the same, as did a car cutting in.
   - DataFrontVehicle's gap now has its own scale, `config.acc.gapFront` (factor 0.05), in both apps.
   - The relative speed follows one source at a time: DataFrontVehicle while it has a car, else GapVehicleDrivingAhead (whose one-byte gap may stop at 25 m).
