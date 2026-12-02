@@ -18,6 +18,7 @@
  * else the gap's rate of change, smoothed. {{accSet}} the set speed BMW's HUD shows (DisplayDataServer cruiseCtrlSpeedHUD).
  * Grand National: {{mph}} (mph whatever the units, unused by the layout), {{odometer}} (6 digits, km / mi; MileageSupreme), {{range4}} (4 digits), {{range3}} (up to 999, no leading zeros), {{u:distUc}} (MI, KM), {{u:consUc}} (L/100KM, MPG), {{ambientN}} (outside, no + sign),
  * {{lampBrake}} (PARK BRAKE / AUTO HOLD) {{lampTurnL}} {{lampTurnR}} {{lampCruise}} {{lampHeat}} (the lamp's text while lit, else empty; config.lamps).
+ * {{boostMark:<hundredths of a bar>}} a boost bar's mark in bar, or whole psi (boostMark:150: 1.5 / 22).
  * {{hvSoc}} {{eRange}} {{rangeHybrid}} ("420 + 35") {{rangeFuelOnly}} {{noHv}} {{oilOrHvUnit}} {{oilOrHv:<deg C>}} (a plug-in
  * hybrid's battery % and electric range, config.hybrid; "--" without; the oil labels as 100 / 50 / 0 % with a battery).
  * {{doorFL}} {{doorFR}} {{doorRL}} {{doorRR}} {{doorHood}} {{doorTrunk}} (FRONT LEFT ... TRUNK while that one is open, else
@@ -482,6 +483,11 @@ module.exports = /** @satisfies {ThisType<import("../engine/app").App>} */ ({
               )
             : "--";
         } // gauge labels: °F to the 10
+        if (tok.indexOf("boostMark:") === 0) {
+          // a boost bar's marks (Sport): boostMark:<hundredths of a bar> (tokens take no "."), in bar or to the whole psi
+          const bar = Number(tok.slice(10)) / 100;
+          return isNum(bar) ? (usPress ? String(Math.round(bar * PSI_PER_BAR)) : String(bar)) : "";
+        }
         if (tok.indexOf("boostTick:") === 0) {
           // Grand National's boost scale: 0 .. 1.5 bar in thirds, or 0 .. 20 psi in quarters; a slot of the other unit is empty
           const slot = tok.slice(10);

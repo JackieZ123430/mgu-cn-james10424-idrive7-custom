@@ -56,14 +56,14 @@ const STRIP_MAX = [100, 10]; // "stripMax" default, left and right
 const STRIP_STEPS = 50; // the strip's bars are resent in steps of 1/50
 const GAP_MAX_M = 150; // the car-ahead gauge's default "max"
 const GAP_STEPS = 300; // the car-ahead gauge is resent in steps of 1/300
-const VBAR_STEPS = 100; // the upright boxes are resent in steps of 1/100
+const VBAR_STEPS = 100; // the "vbars" bars are resent in steps of 1/100
 const ROUTE_STEPS = 400; // the route strip is resent in steps of 1/400
 
 /** @typedef {import("../../engine/app").Widget} Widget */
 /** @typedef {import("../../engine/app").WidgetState} WidgetState */
 /** @typedef {import("../../engine/app").App} HudApp */
 
-const DOCS = `effect layer; the whole Sport theme (sdash/shader.js): "geo" [yTop, yBend, yBottom, xBend] and "k" [above, below, round] for the left bracket's outer line (the right one is mirrored), "band" width, "inner" (the inner line's distance from the outer one), "scale" [y of 0, y of the top mark], "ticks" [speed, rpm], "rpmMax" (speed follows SPEED_SCALE), "fuelSeg" / "oilSeg" [fullX, fullY, emptyX, emptyY] (the oil bar shows a plug-in hybrid's battery 0..100 % instead while the car sends one, its rail red at the empty end), "strip" [left end x, y, h, slant], "topEnd" x; the middle is black, and the map window is cut see-through while "holeWhen" is on ("hole", "holeInset", "holeRadius" as fill), with "holeCut" [topW, topH, botW, botH]: a triangle in each corner of it kept black, mirrored left / right (BMW draws bits of its own Sport view there), and "holeMask" [x, y, w, h] in target px: a rectangle in it kept black (BMW's speed-limit sign at the window's left edge); "holeFade" [x, y, w, h, feather (30), darkness (0.85)]: a rectangle darkened in it, fading out over feather px (behind the gear, so the map doesn't run through it); "stripSignals" [left, right] turns the strip into two bars filled from its middle out (blue left, red right) by those signals over "stripMax" [l, r] ([100, 10]), "stripHotWhen": "kickdown" draws the left bar's last tenth red in kickdown "gapGauge" { box: [x, y, w, h], max (150 m) }: the car ahead as an upright box filled from the bottom up to the gap, red while closing faster than config.acc.closingKmh (10 km/h), empty with no car ahead, not drawn on a car without the distance sensor (GapVehicleDrivingAhead gap 255, not available, or not sent); "routeStrip": true makes the strip the route's progress while guiding (travelled / (travelled + left), filled from the right end leftwards); "vbars" [{ box: [x, y, w, h], signal, range: [lo, hi], color }] (up to 2): more upright boxes like it (boost, battery)`;
+const DOCS = `effect layer; the whole Sport theme (sdash/shader.js): "geo" [yTop, yBend, yBottom, xBend] and "k" [above, below, round] for the left bracket's outer line (the right one is mirrored), "band" width, "inner" (the inner line's distance from the outer one), "scale" [y of 0, y of the top mark], "ticks" [speed, rpm], "rpmMax" (speed follows SPEED_SCALE), "fuelSeg" / "oilSeg" [fullX, fullY, emptyX, emptyY] (the oil bar shows a plug-in hybrid's battery 0..100 % instead while the car sends one, its rail red at the empty end), "strip" [left end x, y, h, slant], "topEnd" x; the middle is black, and the map window is cut see-through while "holeWhen" is on ("hole", "holeInset", "holeRadius" as fill), with "holeCut" [topW, topH, botW, botH]: a triangle in each corner of it kept black, mirrored left / right (BMW draws bits of its own Sport view there), and "holeMask" [x, y, w, h] in target px: a rectangle in it kept black (BMW's speed-limit sign at the window's left edge); "holeFade" [x, y, w, h, feather (30), darkness (0.85)]: a rectangle darkened in it, fading out over feather px (behind the gear, so the map doesn't run through it); "stripSignals" [left, right] turns the strip into two bars filled from its middle out (blue left, red right) by those signals over "stripMax" [l, r] ([100, 10]), "stripHotWhen": "kickdown" draws the left bar's last tenth red in kickdown "gapGauge" { box: [x, y, w, h], max (150 m) }: the car ahead as an upright box filled from the bottom up to the gap, red while closing faster than config.acc.closingKmh (10 km/h), empty with no car ahead, not drawn on a car without the distance sensor (GapVehicleDrivingAhead gap 255, not available, or not sent); "routeStrip": true makes the strip the route's progress while guiding (travelled / (travelled + left), filled from the right end leftwards); "vbars" [{ seg: [fullX, fullY, emptyX, emptyY], signal, range: [lo, hi], color }] (up to 2): more slanted bars as fuel and oil, lit in color, [0] beside fuel, [1] beside oil (each with its rail on the side facing fuel's / oil's rail, its labels on the other)`;
 
 module.exports = {
   type: "sdash",
@@ -158,15 +158,15 @@ module.exports = {
     packer.uniform("u_gapG", [-1, 0]);
     const vbars = Array.isArray(widget.vbars) ? widget.vbars.slice(0, 2) : [];
     [0, 1].forEach((i) => {
-      const vbar = vbars[i] && Array.isArray(vbars[i].box) ? vbars[i] : null;
+      const vbar = vbars[i] && Array.isArray(vbars[i].seg) ? vbars[i] : null;
       packer.uniform(
         "u_vbar" + i,
         vbar
           ? [
-              vbar.box[0] - widget.x,
-              vbar.box[1] - widget.y,
-              vbar.box[2],
-              vbar.box[3],
+              vbar.seg[0] - widget.x,
+              vbar.seg[1] - widget.y,
+              vbar.seg[2] - widget.x,
+              vbar.seg[3] - widget.y,
             ]
           : [0, 0, 0, 0],
       );
@@ -252,7 +252,7 @@ module.exports = {
         ? 0
         : -1;
     const gHot = gapFrac >= 0 && hud._closing();
-    // boost and battery boxes: each signal over its "range" [lo, hi], in 100 steps
+    // the 12 V and boost bars: each signal over its "range" [lo, hi], in 100 steps
     const vbv =
       Array.isArray(widget.vbars) && widget.vbars.length
         ? [0, 1].map((i) => {

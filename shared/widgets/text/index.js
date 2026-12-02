@@ -41,7 +41,7 @@ const SYS_FONT_FRAC = 0.8; // "@sys" default text size, of the box height
 
 // tokens whose text changes only with the settings, the theme or the layout, each of which rebuilds every widget
 const STATIC_TOKEN =
-  /^(u:.+|spd:\d+|temp:-?\d+|boostTick:\w+|fuelFull|fuelHalf|boostHi|boostMid)$/;
+  /^(u:.+|spd:\d+|temp:-?\d+|boostTick:\w+|boostMark:\d+|fuelFull|fuelHalf|boostHi|boostMid)$/;
 // options that make a text's colour, place or blanking follow the car
 const LIVE_FIELDS = [
   "near",

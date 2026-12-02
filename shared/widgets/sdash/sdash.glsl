@@ -2,14 +2,14 @@
 // a blue speed bracket left and a red rev bracket right (the left one mirrored). Each is a thin bright outer
 // line, a band that fills from the bottom (white marker at the value), a dark gap and a thin inner line round a
 // black middle: plain black, or BMW's map through a see-through rounded hole (u_hole; only the fuel and oil bars
-// and the bottom strip draw over it). Two-tone fuel and oil bars inside the brackets, a blue / red strip at the bottom
+// and the bottom strip draw over it). Slanted fuel and 12 V bars outside the speed bracket, oil and boost outside the rev one, a blue / red strip at the bottom
 // (optionally two bars from its middle out: the throttle left, the brake right). v_uv (0,0) is
 // the top-left. The backdrop is pure black: the car brightens dark tints (seen Nov 5 2026), so no dark panels.
 // Three passes from this one file: with SDASH_BAKE only what never changes while driving (the black with the map window
 // cut in its alpha, the brackets' lines and label marks, the bars' rails, the bottom line), which the bench bakes with
 // the static labels into the backdrop (hud/backdrops/<layout>-<units>[-map].etc2, engine/backdrop.js); with SDASH_LIVE
 // that backdrop (u_back) and only what moves: the brackets' bands (filled, the band past the value, the marker) under
-// its marks and lines, the redline over them, the bars' bodies, the upright boxes and the bottom strip; with neither,
+// its marks and lines, the redline over them, the bars' bodies, the car-ahead box and the bottom strip; with neither,
 // everything.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -47,10 +47,10 @@ uniform float u_stripRoute; // >= 0: the strip is the route's progress 0..1, fil
 uniform float u_topEnd;   // the top lines run from the bracket to this x (left; mirrored on the right)
 uniform vec4 u_gapRail;   // the car-ahead gauge's box: x, y, w, h (w 0 = none)
 uniform vec2 u_gapG;      // its fill 0..1 up the box (< 0: no car), red when y > 0.5 (closing fast)
-uniform vec4 u_vbar0;     // up to two more upright level boxes ("vbars", boost and battery): x, y, w, h (w 0 = none)
-uniform vec4 u_vbar1;
+uniform vec4 u_vbar0;     // two more slanted bars ("vbars") as fuel and oil: [0] beside fuel (the 12 V battery), [1] beside
+uniform vec4 u_vbar1;     // oil (boost); full end x, y, empty end x, y (empty end y 0 = none); their rails face fuel's / oil's
 uniform vec2 u_vbarV;     // their fills 0..1 (< 0: no value)
-uniform vec3 u_vbarC0;    // their fill colours
+uniform vec3 u_vbarC0;    // their lit colours
 uniform vec3 u_vbarC1;
 #ifdef SDASH_LIVE
 uniform sampler2D u_back; // the baked backdrop (ETC2, the layer's size; see-through in the map window when it is open)
@@ -151,8 +151,9 @@ vec4 bracket(vec2 q, float val, float redFrom, float orange, float ticks, vec3 l
 // value, the rest grey, and a thin rail beside it on the side away from its labels (rail -1: left of a bar leaning
 // left, as fuel; +1: right, as oil). zones 1: the rail's last quarter-segment at the cold end is blue and at the
 // hot end red, as BMW's oil gauge; 2: only the empty end red (a hybrid's battery). liveRail: the rail is drawn with the
-// live parts (it changes: the oil bar's turns into the battery's), not baked.
-vec4 bar(vec2 p, vec4 s, float val, float zones, float rail, bool liveRail, vec4 c) {
+// live parts (it changes: the oil bar's turns into the battery's), not baked. tint: the lit part's colour (white for
+// fuel and oil).
+vec4 bar(vec2 p, vec4 s, float val, float zones, float rail, bool liveRail, vec3 tint, vec4 c) {
     vec2 a = s.xy, b = s.zw;
     float yt = min(a.y, b.y), yb = max(a.y, b.y);
     if (p.y < yt - 4.0 || p.y > yb + 4.0) return c;
@@ -171,7 +172,7 @@ vec4 bar(vec2 p, vec4 s, float val, float zones, float rail, bool liveRail, vec4
     // the body (live), beside the rail: they never overlap, so either can be drawn first
     float body = cov(abs(side) - 10.0) * ends;
     vec3 off = vec3(0.30, 0.32, 0.37), edge = vec3(0.47, 0.49, 0.55);
-    vec3 lit = mix(vec3(0.78, 0.8, 0.84), vec3(0.97, 0.98, 1.0), clamp(h / max(val, 0.05), 0.0, 1.0));
+    vec3 lit = mix(vec3(0.78, 0.8, 0.84), vec3(0.97, 0.98, 1.0), clamp(h / max(val, 0.05), 0.0, 1.0)) * tint;
     bool on = val > 0.001 && h <= val;
     vec3 col = on ? lit : mix(off, edge, 1.0 - cov(abs(side) - 8.5));
     c = over(vec4(col, (on ? 1.0 : 0.92) * body), c);
@@ -339,8 +340,17 @@ void main() {
         if (right) c = redline(q, d, c);
     }
 #endif
-    c = bar(p, u_fuelSeg, u_fuel, 0.0, -1.0, false, c);
-    c = bar(p, u_oilSeg, u_oil, u_oilZones, 1.0, true, c);
+    // the slanted bars: fuel and the 12 V battery left, oil and boost right, never overlapping, so only the one whose
+    // centre line is nearest this x (one inlined bar(), not four: the KOMBI's shader size limit)
+    vec4 bs = u_fuelSeg, vs = u_vbar0;
+    float bv = u_fuel, vv = u_vbarV.x, bz = 0.0, br = -1.0;
+    bool blr = false;
+    vec3 bt = vec3(1.0), vt = u_vbarC0;
+    if (p.x > u_size.x * 0.5) { bs = u_oilSeg; vs = u_vbar1; bv = u_oil; vv = u_vbarV.y; bz = u_oilZones; br = 1.0; blr = true; vt = u_vbarC1; }
+    if (vs.w > 0.0 && abs(p.x - mix(vs.z, vs.x, (vs.w - p.y) / (vs.w - vs.y))) < abs(p.x - mix(bs.z, bs.x, (bs.w - p.y) / (bs.w - bs.y)))) {
+        bs = vs; bv = vv; bz = 0.0; br = -br; blr = false; bt = vt;
+    }
+    c = bar(p, bs, bv, bz, br, blr, bt, c);
 #ifndef SDASH_LIVE
     // the bottom line between the brackets
     if (abs(p.y - u_geo.z) < 3.0 && abs(p.x - u_size.x * 0.5) < u_size.x * 0.5 - outerX(u_geo.z))
@@ -348,11 +358,9 @@ void main() {
 #endif
 #ifndef SDASH_BAKE
     // the car-ahead gauge: an upright box filled up to the gap, white (red while closing fast), empty with no car
-    // ahead, none on a car without the distance sensor (u_gapG.x < 0); boost and battery boxes
+    // ahead, none on a car without the distance sensor (u_gapG.x < 0)
     if (u_gapG.x >= 0.0)
         c = vbox(p, u_gapRail, u_gapG.x, u_gapG.y > 0.5 ? vec3(1.0, 0.2, 0.22) : vec3(0.96, 0.97, 1.0), c);
-    c = vbox(p, u_vbar0, u_vbarV.x, u_vbarC0, c);
-    c = vbox(p, u_vbar1, u_vbarV.y, u_vbarC1, c);
 
     // bottom strip: slanted ends, blue left of the middle, red right, thin dividers
     float sy = p.y - u_strip.y;
