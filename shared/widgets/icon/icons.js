@@ -4,7 +4,8 @@
  * Each icon is a distance function in a 0..1 box; coverage is anti-aliased over one pixel.
  *   gauge (engine), shock (chassis), wheel (steering), cog (gearbox), stack (the gear's shift program
  *   lines), therm (coolant), oilcan (oil), fuel (pump), tyre (a wheel seen from the side: ring, hub, tread notches),
- *   battery (a hybrid's high-voltage battery: a cell outlined, its terminal, a plus).
+ *   battery (a hybrid's high-voltage battery: a cell outlined, its terminal, a plus),
+ *   turbo (a turbocharger: the snail housing's spiral, its outlet to the right, a swept compressor wheel).
  */
 /**
  * Distance from (px, py) to the segment a..b.
@@ -170,6 +171,38 @@ const ICONS = {
       seg(x, y, 0.36, 0.52, 0.56, 0.52) - 0.035,
       seg(x, y, 0.46, 0.42, 0.46, 0.62) - 0.035,
     ),
+  turbo: (x, y) => {
+    // the housing: a spiral clockwise from 12 o'clock, radius 0.25 growing to 0.37, closed by the outlet tube at the top
+    const cx = 0.4,
+      cy = 0.58;
+    let angle = Math.atan2(x - cx, -(y - cy));
+    if (angle < 0) angle += Math.PI * 2;
+    let dist = Math.min(
+      Math.abs(
+        Math.hypot(x - cx, y - cy) - (0.25 + (0.12 * angle) / (Math.PI * 2)),
+      ) - 0.045,
+      seg(x, y, cx, cy - 0.37, 0.9, cy - 0.37) - 0.045,
+      seg(x, y, cx, cy - 0.25, 0.9, cy - 0.25) - 0.045,
+      seg(x, y, 0.9, cy - 0.37, 0.9, cy - 0.25) - 0.045,
+      disc(x, y, cx, cy, 0.06),
+    );
+    for (let i = 0; i < 3; i++) {
+      const a0 = (i * Math.PI * 2) / 3,
+        a1 = a0 + 0.9;
+      dist = Math.min(
+        dist,
+        seg(
+          x,
+          y,
+          cx + 0.07 * Math.sin(a0),
+          cy - 0.07 * Math.cos(a0),
+          cx + 0.17 * Math.sin(a1),
+          cy - 0.17 * Math.cos(a1),
+        ) - 0.04,
+      );
+    }
+    return dist;
+  },
 };
 
 /**
